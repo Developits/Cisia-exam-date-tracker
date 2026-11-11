@@ -1006,3 +1006,104 @@ class TelegramBot:
 
 
 bot_instance = TelegramBot()
+
+
+class BroadcastBot(TelegramBot):
+    """
+    Lightweight command listener for the Broadcast Bot (TELEGRAM_BOT_TOKEN).
+    Runs when TELEGRAM_BOT_TOKEN is distinct from FILTER_BOT_TOKEN,
+    allowing users to send /test, /status, or /help directly to the broadcast bot.
+    """
+    def __init__(self, token: str = None):
+        super().__init__(token=token or config.TELEGRAM_BOT_TOKEN)
+
+    def handle_text_message(self, msg: dict):
+        chat_id = msg.get("chat", {}).get("id")
+        text = (msg.get("text") or "").strip()
+
+        if text.startswith("/test"):
+            sample_row = {
+                "test_type": "TOLC-I (Engineering) [TEST]",
+                "url": "https://testcisia.it/calendario.php?tolc=ingegneria&l=gb",
+                "format": "TOLC@HOME",
+                "university": "Sapienza University of Rome (Test Alert)",
+                "region": "LAZIO",
+                "city": "ROME",
+                "deadline": "01/09/2026",
+                "seats": "10",
+                "state": "AVAILABLE SEATS",
+                "date": "15/09/2026"
+            }
+            alert_text = (
+                f"🚨 <b>{html.escape(sample_row['test_type'])} {html.escape(sample_row['seats'])} SEATS AVAILABLE ALERT!</b>\n\n"
+                f"✨ <b>New test date added with available seats!</b>\n\n"
+                f"🏛 <b>University:</b> {html.escape(sample_row['university'])}\n"
+                f"💻 <b>Format:</b> {html.escape(sample_row['format'])}\n"
+                f"📍 <b>City:</b> {html.escape(sample_row['city'])} ({html.escape(sample_row['region'])})\n"
+                f"📅 <b>Test Date:</b> {html.escape(sample_row['date'])}\n"
+                f"🎟 <b>Seats:</b> {html.escape(sample_row['seats'])}\n"
+                f"⏳ <b>Bookings Deadline:</b> {html.escape(sample_row['deadline'])}\n"
+                f"⚡️ <b>State:</b> {html.escape(sample_row['state'])}"
+            )
+            markup = {
+                "inline_keyboard": [
+                    [
+                        {"text": "🚀 Book on CISIA", "url": config.CISIA_LOGIN_URL},
+                        {"text": "📅 Open Calendar", "url": sample_row["url"]}
+                    ]
+                ]
+            }
+            self.send_message(chat_id, alert_text, markup)
+            return
+
+        if text.startswith("/status"):
+            rome_now = datetime.now(ZoneInfo(config.TIMEZONE))
+            time_minutes = rome_now.hour * 60 + rome_now.minute
+            start_total = config.START_HOUR * 60 + config.START_MINUTE
+            end_total = config.END_HOUR * 60 + config.END_MINUTE
+            is_active = start_total <= time_minutes <= end_total
+
+            status_text = (
+                f"📊 <b>CISIA Broadcast Bot Status</b>\n\n"
+                f"⏰ <b>Rome Time:</b> <code>{rome_now.strftime('%Y-%m-%d %H:%M:%S')}</code>\n"
+                f"⚡ <b>Monitoring:</b> {'🟢 <b>ACTIVE NOW</b> (Checking every 1m)' if is_active else '🌙 <b>NIGHT SLEEP</b> (Resumes at 06:00 Rome time)'}\n"
+                f"🕒 <b>Active Window:</b> {config.START_HOUR:02d}:{config.START_MINUTE:02d} to {config.END_HOUR:02d}:{config.END_MINUTE:02d} (Rome time)\n\n"
+                f"<i>Type /test to trigger a sample alert.</i>"
+            )
+            self.send_message(chat_id, status_text)
+            return
+
+        info_text = (
+            f"📢 <b>CISIA Broadcast Bot</b>\n\n"
+            f"I automatically broadcast newly opened <code>TOLC@HOME</code> and <code>CENT@HOME</code> test seats to this chat.\n\n"
+            f"• /test — Trigger a sample test alert\n"
+            f"• /status — Check tracker active window & Rome time\n\n"
+            f"💡 <i>To create custom filters (choose specific universities or dates), use our Interactive Filter Bot!</i>"
+        )
+        self.send_message(chat_id, info_text)
+
+    def start_polling_in_thread(self):
+        if not self.token:
+            return
+        try:
+            self.api_call("deleteWebhook", {"drop_pending_updates": False})
+        except Exception:
+            pass
+        self.running = True
+        self._thread = threading.Thread(target=self.poll_updates, daemon=True)
+        self._thread.start()
+        logger.info("Broadcast Telegram Bot command listener thread launched.")
+
+
+broadcast_bot_instance = BroadcastBot()
+
+
+def start_bot_services():
+    """Starts polling threads for both Interactive Filter Bot and Broadcast Bot (if distinct)."""
+    bot_instance.start_polling_in_thread()
+
+    broadcast_token = config.TELEGRAM_BOT_TOKEN.strip()
+    filter_token = config.FILTER_BOT_TOKEN.strip()
+    if broadcast_token and broadcast_token != filter_token:
+        broadcast_bot_instance.start_polling_in_thread()
+

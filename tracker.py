@@ -25,7 +25,7 @@ from bs4 import BeautifulSoup
 import config
 import db
 import dispatcher
-from bot import bot_instance
+from bot import bot_instance, start_bot_services
 
 # Setup logging
 logging.basicConfig(
@@ -582,8 +582,8 @@ def main():
     # Start health check server for Render/Cloud hosts
     start_health_server()
 
-    # Start interactive filter bot poller thread
-    bot_instance.start_polling_in_thread()
+    # Start interactive filter bot poller thread and broadcast bot listener
+    start_bot_services()
 
     # Notify users after server restart/redeploy that filters have been reset
     try:

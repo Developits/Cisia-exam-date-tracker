@@ -183,5 +183,38 @@ class TestTelegramBot(unittest.TestCase):
         self.assertIn("Rome Time", args[1])
 
 
+class TestBroadcastBot(unittest.TestCase):
+    def setUp(self):
+        from bot import BroadcastBot
+        self.b_bot = BroadcastBot(token="12345:dummy_broadcast_token")
+
+    @patch.object(TelegramBot, "send_message")
+    def test_broadcast_bot_test_command(self, mock_send):
+        """Verifies BroadcastBot handles /test command."""
+        msg = {"message_id": 1, "chat": {"id": 1111}, "text": "/test"}
+        self.b_bot.handle_text_message(msg)
+        mock_send.assert_called_once()
+        args, kwargs = mock_send.call_args
+        self.assertIn("SEATS AVAILABLE ALERT", args[1])
+
+    @patch.object(TelegramBot, "send_message")
+    def test_broadcast_bot_status_command(self, mock_send):
+        """Verifies BroadcastBot handles /status command."""
+        msg = {"message_id": 2, "chat": {"id": 1111}, "text": "/status"}
+        self.b_bot.handle_text_message(msg)
+        mock_send.assert_called_once()
+        args, kwargs = mock_send.call_args
+        self.assertIn("CISIA Broadcast Bot Status", args[1])
+
+    @patch.object(TelegramBot, "send_message")
+    def test_broadcast_bot_info_fallback(self, mock_send):
+        """Verifies BroadcastBot replies with info on other messages."""
+        msg = {"message_id": 3, "chat": {"id": 1111}, "text": "/start"}
+        self.b_bot.handle_text_message(msg)
+        mock_send.assert_called_once()
+        args, kwargs = mock_send.call_args
+        self.assertIn("CISIA Broadcast Bot", args[1])
+
+
 if __name__ == "__main__":
     unittest.main()
