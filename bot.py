@@ -160,7 +160,13 @@ class TelegramBot:
             f"2. <b>Personalized Filters:</b> Pick your exact exam (TOLC-I, TOLC-E, CEnT-S), university, and test date range.\n"
             f"3. <b>Home-based Focus:</b> We strictly monitor <code>TOLC@HOME</code> and <code>CENT@HOME</code> tests.\n"
             f"4. <b>Instant Booking:</b> When seats appear, you get an alert with a direct 1-click booking link.\n"
-            f"5. <b>Control:</b> Set how long you want to track (7-60 days or until stopped), pause, or delete anytime."
+            f"5. <b>Control:</b> Set how long you want to track (7-60 days or until stopped), pause, or delete anytime.\n\n"
+            f"🤖 <b>Available Commands:</b>\n"
+            f"• /start or /menu — Open main menu dashboard\n"
+            f"• /check — Instant lookup of all open @HOME seats\n"
+            f"• /test — Trigger a sample test alert\n"
+            f"• /status — Check current Rome time & tracking state\n"
+            f"• /mytrackers — View and edit your active filters"
         )
         markup = {
             "inline_keyboard": [
@@ -844,6 +850,58 @@ class TelegramBot:
 
         if text.startswith("/check"):
             self.show_instant_check(chat_id)
+            return
+
+        if text.startswith("/test"):
+            sample_row = {
+                "test_type": "TOLC-I (Engineering) [TEST]",
+                "url": "https://testcisia.it/calendario.php?tolc=ingegneria&l=gb",
+                "format": "TOLC@HOME",
+                "university": "Sapienza University of Rome (Test Alert)",
+                "region": "LAZIO",
+                "city": "ROME",
+                "deadline": "01/09/2026",
+                "seats": "10",
+                "state": "AVAILABLE SEATS",
+                "date": "15/09/2026"
+            }
+            alert_text = (
+                f"🚨 <b>{html.escape(sample_row['test_type'])} {html.escape(sample_row['seats'])} SEATS AVAILABLE ALERT!</b>\n\n"
+                f"✨ <b>New test date added with available seats!</b>\n\n"
+                f"🏛 <b>University:</b> {html.escape(sample_row['university'])}\n"
+                f"💻 <b>Format:</b> {html.escape(sample_row['format'])}\n"
+                f"📍 <b>City:</b> {html.escape(sample_row['city'])} ({html.escape(sample_row['region'])})\n"
+                f"📅 <b>Test Date:</b> {html.escape(sample_row['date'])}\n"
+                f"🎟 <b>Seats:</b> {html.escape(sample_row['seats'])}\n"
+                f"⏳ <b>Bookings Deadline:</b> {html.escape(sample_row['deadline'])}\n"
+                f"⚡️ <b>State:</b> {html.escape(sample_row['state'])}"
+            )
+            markup = {
+                "inline_keyboard": [
+                    [
+                        {"text": "🚀 Book on CISIA", "url": config.CISIA_LOGIN_URL},
+                        {"text": "📅 Open Calendar", "url": sample_row["url"]}
+                    ]
+                ]
+            }
+            self.send_message(chat_id, alert_text, markup)
+            return
+
+        if text.startswith("/status"):
+            rome_now = datetime.now(ZoneInfo(config.TIMEZONE))
+            time_minutes = rome_now.hour * 60 + rome_now.minute
+            start_total = config.START_HOUR * 60 + config.START_MINUTE
+            end_total = config.END_HOUR * 60 + config.END_MINUTE
+            is_active = start_total <= time_minutes <= end_total
+
+            status_text = (
+                f"📊 <b>CISIA Tracker Status</b>\n\n"
+                f"⏰ <b>Rome Time:</b> <code>{rome_now.strftime('%Y-%m-%d %H:%M:%S')}</code>\n"
+                f"⚡ <b>Monitoring:</b> {'🟢 <b>ACTIVE NOW</b> (Checking every 1m)' if is_active else '🌙 <b>NIGHT SLEEP</b> (Resumes at 06:00 Rome time)'}\n"
+                f"🕒 <b>Active Window:</b> {config.START_HOUR:02d}:{config.START_MINUTE:02d} to {config.END_HOUR:02d}:{config.END_MINUTE:02d} (Rome time)\n\n"
+                f"<i>Commands: /check (instant seats), /test (sample alert), /mytrackers (your filters)</i>"
+            )
+            self.send_message(chat_id, status_text)
             return
 
         if text.startswith("/help"):

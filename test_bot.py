@@ -151,6 +151,37 @@ class TestTelegramBot(unittest.TestCase):
         # answer_callback_query should be called with the expiry message
         mock_answer.assert_called()
 
+    @patch.object(TelegramBot, "send_message")
+    def test_test_command_triggers_sample_alert(self, mock_send):
+        """Tests that /test command sends sample alert with buttons."""
+        msg = {
+            "message_id": 2,
+            "from": {"id": 5555, "username": "alice", "first_name": "Alice"},
+            "chat": {"id": 5555},
+            "text": "/test"
+        }
+        self.bot.handle_text_message(msg)
+        mock_send.assert_called_once()
+        args, kwargs = mock_send.call_args
+        self.assertIn("SEATS AVAILABLE ALERT", args[1])
+        self.assertIn("Sapienza University of Rome (Test Alert)", args[1])
+        self.assertIn("inline_keyboard", args[2])
+
+    @patch.object(TelegramBot, "send_message")
+    def test_status_command(self, mock_send):
+        """Tests that /status command replies with server status."""
+        msg = {
+            "message_id": 3,
+            "from": {"id": 5555, "username": "alice", "first_name": "Alice"},
+            "chat": {"id": 5555},
+            "text": "/status"
+        }
+        self.bot.handle_text_message(msg)
+        mock_send.assert_called_once()
+        args, kwargs = mock_send.call_args
+        self.assertIn("CISIA Tracker Status", args[1])
+        self.assertIn("Rome Time", args[1])
+
 
 if __name__ == "__main__":
     unittest.main()
